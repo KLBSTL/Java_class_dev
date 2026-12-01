@@ -3,6 +3,7 @@ package com.example.hkoweather.collect;
 import com.example.hkoweather.config.CollectProperties;
 import com.example.hkoweather.dto.CollectBatchResponse;
 import com.example.hkoweather.dto.CollectFileResponse;
+import com.example.hkoweather.dto.ImportResult;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -13,7 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** 一次采集批次的内存状态（重启即丢，本轮不入库）。 */
+/** 进行中与最近批次的实时状态，最终计数另存到 collect_log。 */
 public class BatchState {
 
     private static final int MAX_MESSAGES = 200;
@@ -29,6 +30,10 @@ public class BatchState {
     private String status = "RUNNING";
     private String currentStep = "排队中";
     private String failureReason;
+    private Long collectLogId;
+    private volatile ImportResult importResult;
+    private boolean importFailed;
+    private String importFailure;
 
     public BatchState(String batchNo, List<CollectProperties.Source> sources) {
         this.batchNo = batchNo;
@@ -73,6 +78,11 @@ public class BatchState {
         }
         currentStep = "已结束";
         failureReason = failed == 0 ? null : String.join("；", reasons);
+        if (importFailed) {
+            status = "FAILED";
+            String prefix = failureReason == null ? "" : failureReason + "；";
+            failureReason = prefix + "入库失败：" + importFailure;
+        }
         addMessage("批次结束：" + status + "，成功 " + succeeded + "/" + files.size() + " 个文件");
     }
 
@@ -103,9 +113,9 @@ public class BatchState {
         synchronized (messages) {
             messageView = List.copyOf(messages);
         }
-        return new CollectBatchResponse(batchNo, status, currentStep, startedAt, finishedAt,
-                durationMs, total, completed, succeeded, failed, progress, totalRows,
-                failureReason, fileViews, messageView);
+        return new CollectBatchResponse(batchNo, collectLogId, status, currentStep, startedAt,
+                finishedAt, durationMs, total, completed, succeeded, failed, progress, totalRows,
+                failureReason, importResult, fileViews, messageView);
     }
 
     public String getBatchNo() { return batchNo; }
@@ -113,4 +123,19 @@ public class BatchState {
     public synchronized Instant getFinishedAt() { return finishedAt; }
     public synchronized String getStatus() { return status; }
     public List<FileTaskState> getFiles() { return files; }
+
+    public Long getCollectLogId() { return collectLogId; }
+
+    public synchronized void setCollectLogId(Long collectLogId) { this.collectLogId = collectLogId; }
+
+    public ImportResult getImportResult() { return importResult; }
+
+    public synchronized void setImportResult(ImportResult importResult) { this.importResult = importResult; }
+
+    public synchronized void markImportFailed(String reason) {
+        this.importFailed = true;
+        this.importFailure = reason;
+    }
+
+    public synchronized String getFailureReason() { return failureReason; }
 }

@@ -20,6 +20,8 @@ public class FileTaskState {
     private volatile int attempts;
     private volatile Long downloadMs;
     private volatile Long parseMs;
+    private volatile Integer badDateRows;
+    private volatile Integer duplicateDates;
     private volatile Integer rowsParsed;
     private volatile Integer numericValues;
     private volatile Integer missingValues;
@@ -37,6 +39,8 @@ public class FileTaskState {
         this.rowsParsed = summary.rowsInRange();
         this.numericValues = summary.numericValues();
         this.missingValues = summary.missingValues();
+        this.badDateRows = summary.badDateRows();
+        this.duplicateDates = summary.duplicateDates();
         this.dateFrom = summary.minDate();
         this.dateTo = summary.maxDate();
     }
@@ -46,6 +50,9 @@ public class FileTaskState {
                 cachedFile, httpStatus, bytes, attempts, downloadMs, parseMs, rowsParsed,
                 numericValues, missingValues, dateFrom, dateTo, error);
     }
+
+    public Integer getBadDateRows() { return badDateRows; }
+    public Integer getDuplicateDates() { return duplicateDates; }
 
     public String getCode() { return code; }
     public String getLabel() { return label; }

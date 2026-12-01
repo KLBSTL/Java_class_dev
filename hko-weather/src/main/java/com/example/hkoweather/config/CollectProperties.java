@@ -19,6 +19,8 @@ public class CollectProperties {
     private boolean cacheEnabled = true;
     private int startYear = 2020;
     private int endYear = 2024;
+    private String sourcePageUrl = "https://data.weather.gov.hk/weatherAPI/hko_data/csdi/dataset/";
+    private int importChunkSize = 500;
     private List<String> allowedHosts = new ArrayList<>();
     private List<Source> sources = new ArrayList<>();
 
@@ -61,6 +63,12 @@ public class CollectProperties {
 
     public int getEndYear() { return endYear; }
     public void setEndYear(int endYear) { this.endYear = endYear; }
+
+    public String getSourcePageUrl() { return sourcePageUrl; }
+    public void setSourcePageUrl(String sourcePageUrl) { this.sourcePageUrl = sourcePageUrl; }
+
+    public int getImportChunkSize() { return importChunkSize; }
+    public void setImportChunkSize(int importChunkSize) { this.importChunkSize = importChunkSize; }
 
     public List<String> getAllowedHosts() { return allowedHosts; }
     public void setAllowedHosts(List<String> allowedHosts) { this.allowedHosts = allowedHosts; }

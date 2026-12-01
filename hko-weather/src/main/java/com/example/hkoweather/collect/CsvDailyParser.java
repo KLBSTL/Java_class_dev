@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -26,7 +27,7 @@ public class CsvDailyParser {
     private static final Pattern LEADING_NUMBER =
             Pattern.compile("^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)");
 
-    public ParseSummary parse(byte[] payload, int startYear, int endYear) {
+    public ParseResult parse(byte[] payload, int startYear, int endYear) {
         String text = new String(payload, StandardCharsets.UTF_8);
         if (!text.isEmpty() && text.charAt(0) == '\uFEFF') {
             text = text.substring(1);
@@ -67,19 +68,26 @@ public class CsvDailyParser {
         int numericValues = 0, missingValues = 0, badValues = 0, duplicates = 0;
         LocalDate minDate = null, maxDate = null;
         Set<LocalDate> seen = new HashSet<>();
+        Map<LocalDate, Double> values = new HashMap<>();
 
         for (int i = headerIndex + 1; i < lines.length; i++) {
             String line = lines[i];
             if (line == null || line.isBlank()) {
                 continue;
             }
-            dataLines++;
             List<String> fields = splitCsvLine(line);
+            if (fields.size() == 1 && (line.startsWith("*** ") || line.startsWith("# ")
+                    || line.startsWith("C "))) {
+                continue;
+            }
+            dataLines++;
             Integer year = intAt(fields, idxYear);
             Integer month = intAt(fields, idxMonth);
             Integer day = intAt(fields, idxDay);
             if (year == null || month == null || day == null) {
-                badDates++;
+                if (year == null || (year >= startYear && year <= endYear)) {
+                    badDates++;
+                }
                 continue;
             }
 
@@ -87,7 +95,9 @@ public class CsvDailyParser {
             try {
                 date = LocalDate.of(year, month, day);
             } catch (DateTimeException ex) {
-                badDates++;
+                if (year >= startYear && year <= endYear) {
+                    badDates++;
+                }
                 continue;
             }
             validDates++;
@@ -110,18 +120,29 @@ public class CsvDailyParser {
             String raw = stringAt(fields, idxValue);
             String compact = raw.replace("\u00a0", " ").trim();
             String lower = compact.toLowerCase(Locale.ROOT);
+            Matcher numberMatcher = LEADING_NUMBER.matcher(compact.replace(",", ""));
+            Double numeric = null;
             if (MISSING_TOKENS.contains(lower)) {
                 missingValues++;
-            } else if (LEADING_NUMBER.matcher(compact.replace(",", "")).find()) {
-                numericValues++;
+            } else if (numberMatcher.find()) {
+                try {
+                    numeric = Double.parseDouble(numberMatcher.group());
+                    numericValues++;
+                } catch (NumberFormatException ex) {
+                    badValues++;
+                }
             } else {
                 badValues++;
             }
+            if (!values.containsKey(date) || (values.get(date) == null && numeric != null)) {
+                values.put(date, numeric);
+            }
         }
 
-        return new ParseSummary(lines.length, dataLines, validDates, inRange, outOfRange,
-                badDates, numericValues, missingValues, badValues, duplicates,
+        ParseSummary summary = new ParseSummary(lines.length, dataLines, validDates, inRange,
+                outOfRange, badDates, numericValues, missingValues, badValues, duplicates,
                 minDate, maxDate, String.join(",", header));
+        return new ParseResult(summary, values);
     }
 
     static List<String> splitCsvLine(String line) {
@@ -185,6 +206,9 @@ public class CsvDailyParser {
             return "";
         }
         return fields.get(index);
+    }
+
+    public record ParseResult(ParseSummary summary, Map<LocalDate, Double> values) {
     }
 
     public record ParseSummary(int totalLines, int dataLines, int validDateRows, int rowsInRange,

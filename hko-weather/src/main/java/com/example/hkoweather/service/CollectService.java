@@ -14,6 +14,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+import com.example.hkoweather.domain.CollectLog;
+import com.example.hkoweather.dto.ImportResult;
+import com.example.hkoweather.mapper.CollectLogMapper;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
@@ -45,19 +51,24 @@ public class CollectService {
     private final CatalogResolver resolver;
     private final CsvDailyParser parser;
     private final ExecutorService collectExecutor;
+    private final WeatherImportService importService;
+    private final CollectLogMapper collectLogMapper;
 
-    /** 内存批次表（不入库，重启即丢） */
+    /** 最近批次的实时进度，收尾统计保存在 collect_log。 */
     private final Map<String, BatchState> batches = new ConcurrentHashMap<>();
     /** 当前运行中的批次号；null 表示空闲 */
     private final AtomicReference<String> runningBatch = new AtomicReference<>();
 
     public CollectService(CollectProperties props, HttpFetcher fetcher, CatalogResolver resolver,
-                          CsvDailyParser parser, ExecutorService collectExecutor) {
+                          CsvDailyParser parser, ExecutorService collectExecutor,
+                          WeatherImportService importService, CollectLogMapper collectLogMapper) {
         this.props = props;
         this.fetcher = fetcher;
         this.resolver = resolver;
         this.parser = parser;
         this.collectExecutor = collectExecutor;
+        this.importService = importService;
+        this.collectLogMapper = collectLogMapper;
         if (props.getMinIntervalMs() < 1000) {
             log.warn("min-interval-ms={} 低于课程要求，已强制改为 1000ms", props.getMinIntervalMs());
             props.setMinIntervalMs(1000);
@@ -116,27 +127,61 @@ public class CollectService {
     // 批次执行
     // ------------------------------------------------------------------ //
     private void runBatch(BatchState batch) {
+        LocalDateTime startedAt = LocalDateTime.now(HONG_KONG);
         try {
             batch.addMessage("开始采集：五个官方文件串行下载，任意两次请求间隔 >= "
                     + props.getMinIntervalMs() + "ms；年份范围 " + props.getStartYear()
                     + "-" + props.getEndYear());
-            Map<String, List<String>> pageCache = new HashMap<>();
-            for (FileTaskState file : batch.getFiles()) {
-                runOne(batch, file, pageCache);
+
+            CollectLog logRow = new CollectLog();
+            logRow.setBatchNo(batch.getBatchNo());
+            logRow.setStartedAt(startedAt);
+            logRow.setTotalFiles(batch.getFiles().size());
+            try {
+                collectLogMapper.insertRunning(logRow);
+                batch.setCollectLogId(logRow.getId());
+                batch.addMessage("批次日志已写入 collect_log，id=" + logRow.getId());
+            } catch (RuntimeException ex) {
+                batch.markImportFailed("创建批次日志失败");
+                batch.addMessage("批次日志写入失败，本批次终止（不下载、不入库）：" + rootMessage(ex));
+                return;
             }
-            batch.addMessage("提示：totalRowsParsed 为五个文件在年份范围内有效行数之和，"
-                    + "不等于入库记录条数；合并去重后的记录数将在入库轮统计。");
+
+            Map<String, List<String>> pageCache = new HashMap<>();
+            Map<String, Map<LocalDate, Double>> collected = new HashMap<>();
+            for (FileTaskState file : batch.getFiles()) {
+                runOne(batch, file, pageCache, collected);
+            }
+
+            long succeeded = batch.getFiles().stream()
+                    .filter(file -> "DONE".equals(file.getPhase()))
+                    .count();
+            if (succeeded != batch.getFiles().size()) {
+                batch.addMessage("有文件失败（成功 " + succeeded + "/" + batch.getFiles().size()
+                        + "），本批次跳过入库，避免用不完整数据覆盖库中已有值");
+            } else {
+                persist(batch, collected);
+            }
         } catch (RuntimeException ex) {
             log.error("批次 {} 异常终止", batch.getBatchNo(), ex);
+            batch.markImportFailed(rootMessage(ex));
             batch.addMessage("批次异常终止：" + rootMessage(ex));
         } finally {
-            batch.finish();
-            runningBatch.compareAndSet(batch.getBatchNo(), null);
-            log.info("批次 {} 结束，状态 {}", batch.getBatchNo(), batch.getStatus());
+            synchronized (batch) {
+                try {
+                    batch.finish();
+                    finishCollectLog(batch, startedAt);
+                } finally {
+                    runningBatch.compareAndSet(batch.getBatchNo(), null);
+                }
+            }
+            log.info("批次 {} 结束，状态 {}，collectLogId={}", batch.getBatchNo(),
+                    batch.getStatus(), batch.getCollectLogId());
         }
     }
 
-    private void runOne(BatchState batch, FileTaskState file, Map<String, List<String>> pageCache) {
+    private void runOne(BatchState batch, FileTaskState file, Map<String, List<String>> pageCache,
+                        Map<String, Map<LocalDate, Double>> collected) {
         CollectProperties.Source source;
         try {
             source = props.findSource(file.getCode());
@@ -176,19 +221,26 @@ public class CollectService {
         file.setAttempts(result.attempts());
         file.setDownloadMs(result.durationMs());
 
+        String expectedFile = "/daily_HKO_" + file.getCode() + "_ALL.csv";
+        if (!URI.create(result.finalUrl()).getPath().endsWith(expectedFile)) {
+            fail(batch, file, "数据源核对失败", new IllegalStateException("预期总站文件 " + expectedFile));
+            return;
+        }
+
         if (props.isCacheEnabled()) {
             cacheRaw(batch, file, result);
         }
 
-        // 3) 解析 CSV（统计行数，不入库）
         batch.setCurrentStep(file.getCode() + " 解析 CSV");
         file.setPhase("PARSING");
         long parseStarted = System.nanoTime();
         try {
-            CsvDailyParser.ParseSummary summary =
+            CsvDailyParser.ParseResult parsed =
                     parser.parse(result.body(), props.getStartYear(), props.getEndYear());
+            CsvDailyParser.ParseSummary summary = parsed.summary();
             long parseMs = (System.nanoTime() - parseStarted) / 1_000_000L;
             file.applyParse(summary, parseMs);
+            collected.put(file.getCode(), parsed.values());
             batch.addMessage("[" + file.getCode() + "] 解析完成：有效 " + summary.rowsInRange()
                     + " 行，日期 " + summary.minDate() + " ~ " + summary.maxDate()
                     + "，缺测 " + summary.missingValues() + " 行，非数值 " + summary.badValues()
@@ -247,6 +299,89 @@ public class CollectService {
     private String newBatchNo() {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 4);
         return BATCH_FORMAT.format(Instant.now()) + "-" + suffix;
+    }
+
+    private void persist(BatchState batch, Map<String, Map<LocalDate, Double>> collected) {
+        Long collectLogId = batch.getCollectLogId();
+        if (collectLogId == null) {
+            return;
+        }
+        batch.setCurrentStep("按日期合并并入库");
+        batch.addMessage("开始合并：按「站点+日期」去重后写入 weather_daily");
+        try {
+            LocalDate from = LocalDate.of(props.getStartYear(), 1, 1);
+            LocalDate to = LocalDate.of(props.getEndYear(), 12, 31);
+            ImportResult result = importService.persist(collected, from, to, collectLogId);
+            batch.setImportResult(result);
+            batch.addMessage("入库完成：合并 " + result.mergedDates() + " 天，新增 "
+                    + result.inserted() + "，更新 " + result.updated() + "，未变化 "
+                    + result.unchanged() + "，无效行 " + result.invalid() + "，写入 "
+                    + result.upsertAttempted() + " 行 / " + result.chunks() + " 片（"
+                    + result.elapsedMs() + " ms）");
+        } catch (RuntimeException ex) {
+            log.error("批次 {} 入库失败", batch.getBatchNo(), ex);
+            batch.addMessage("入库失败：" + rootMessage(ex));
+            batch.markImportFailed(rootMessage(ex));
+        }
+    }
+
+    private void finishCollectLog(BatchState batch, LocalDateTime startedAt) {
+        Long logId = batch.getCollectLogId();
+        if (logId == null) {
+            return;
+        }
+        int fetched = 0, badDates = 0, duplicates = 0, succeededFiles = 0;
+        for (FileTaskState file : batch.getFiles()) {
+            if (file.getRowsParsed() != null) fetched += file.getRowsParsed();
+            if (file.getBadDateRows() != null) badDates += file.getBadDateRows();
+            if (file.getDuplicateDates() != null) duplicates += file.getDuplicateDates();
+            if ("DONE".equals(file.getPhase())) succeededFiles++;
+        }
+
+        ImportResult result = batch.getImportResult();
+        int inserted = result == null ? 0 : result.inserted();
+        int updated = result == null ? 0 : result.updated();
+        int unchanged = result == null ? 0 : result.unchanged();
+        int invalid = result == null ? 0 : result.invalid();
+        int mergedDates = result == null ? 0 : result.mergedDates();
+        int skipped = unchanged + duplicates;
+        int failed = badDates + invalid;
+
+        LocalDateTime finishedAt = LocalDateTime.now(HONG_KONG);
+        CollectLog update = new CollectLog();
+        update.setId(logId);
+        update.setFinishedAt(finishedAt);
+        update.setStatus(batch.getStatus());
+        update.setSuccessFiles(succeededFiles);
+        update.setFetchedRows(fetched);
+        update.setInsertedRows(inserted);
+        update.setUpdatedRows(updated);
+        update.setSkippedRows(skipped);
+        update.setFailedRows(failed);
+        update.setDurationMs((int) Duration.between(startedAt, finishedAt).toMillis());
+
+        String summary = "合并 " + mergedDates + " 天；新增 " + inserted + "，更新 " + updated
+                + "，未变化 " + unchanged + "，文件内重复 " + duplicates + "，失败（日期非法 "
+                + badDates + " + 无效行 " + invalid + "）";
+        String reason = batch.getFailureReason();
+        update.setMessage(truncate(reason == null ? summary : summary + "；原因：" + reason, 500));
+
+        try {
+            if (collectLogMapper.finish(update) != 1) {
+                throw new IllegalStateException("未更新批次日志");
+            }
+        } catch (RuntimeException ex) {
+            log.error("批次 {} collect_log 收尾失败", batch.getBatchNo(), ex);
+            batch.markImportFailed("批次日志收尾失败");
+            batch.finish();
+        }
+    }
+
+    private String truncate(String text, int maxLength) {
+        if (text == null || text.length() <= maxLength) {
+            return text;
+        }
+        return text.substring(0, maxLength - 1) + "…";
     }
 
     /** 只淘汰已结束的旧批次，始终保留运行中的批次。 */
