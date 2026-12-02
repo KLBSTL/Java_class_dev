@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "采集", description = "手动采集香港天文台五项逐日数据（本轮只下载与解析，不入库）")
+@Tag(name = "采集", description = "手动采集、合并入库和当前进程的实时批次进度")
 @Validated
 @RestController
 @RequestMapping("/api/collect")
