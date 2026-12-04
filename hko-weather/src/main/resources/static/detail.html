@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>单日天气详情 · 香港逐日天气</title>
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="site-header">
+    <div class="wrap header-inner">
+        <div>
+            <p class="subtitle">香港天文台总站 <span>／</span> 2020—2024</p>
+            <h1>单日天气详情</h1>
+        </div>
+        <nav class="header-nav" aria-label="页面导航">
+            <a href="index.html">天气记录</a>
+            <a href="favorites.html">收藏与采集日志</a>
+        </nav>
+    </div>
+</header>
+
+<main id="main" class="wrap">
+    <section class="card" aria-labelledby="detail-title">
+        <div class="card-head">
+            <h2 id="detail-title">当日观测</h2>
+            <span id="detail-meta" class="meta"></span>
+        </div>
+        <div id="detail-state" aria-live="polite"></div>
+        <div id="detail-content" hidden>
+            <dl class="detail-grid" id="detail-grid"></dl>
+            <p id="detail-batch" class="hint"></p>
+            <p id="detail-source" class="hint"></p>
+        </div>
+    </section>
+
+    <section id="favorite-panel" class="card" aria-labelledby="favorite-title" hidden>
+        <div class="card-head">
+            <h2 id="favorite-title">收藏与备注</h2>
+            <span id="favorite-state" class="badge muted">正在查询</span>
+        </div>
+        <p id="favorite-notice" class="notice" role="status" aria-live="polite"></p>
+
+        <label for="note-input" class="hint">备注（可空，最长 255 字符；清空后保存表示取消备注）</label>
+        <textarea id="note-input" class="note-area" maxlength="255" disabled></textarea>
+
+        <div class="row-actions">
+            <button type="button" class="btn primary" id="favorite-btn" disabled>收藏</button>
+            <button type="button" class="btn primary" id="save-note-btn" hidden>保存备注</button>
+            <button type="button" class="btn ghost" id="retry-favorite-btn" hidden>重试收藏状态</button>
+            <button type="button" class="btn danger" id="remove-favorite-btn" hidden>取消收藏</button>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="wrap"><p>观测资料由香港特别行政区政府香港天文台经资料一线通提供。</p></div>
+</footer>
+
+<script src="js/ui.js"></script>
+<script src="js/detail.js"></script>
+</body>
+</html>

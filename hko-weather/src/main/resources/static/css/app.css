@@ -54,7 +54,8 @@ body {
 .site-header h1 { margin: 4px 0 0; font-size: clamp(25px, 3vw, 36px); letter-spacing: .04em; line-height: 1.3; }
 .subtitle { margin: 0; font-size: 13px; color: #c3e4dc; font-variant-numeric: tabular-nums; }
 .subtitle span { margin: 0 5px; color: #7db5ac; }
-.site-footer a { color: var(--brand-dark); }
+.site-footer a, main a { color: var(--brand-dark); text-underline-offset: 3px; }
+.header-nav { flex-wrap: wrap; }
 .site-footer { margin: 28px 0 32px; color: var(--muted); font-size: 12.5px; }
 .site-footer p { margin: 0; }
 

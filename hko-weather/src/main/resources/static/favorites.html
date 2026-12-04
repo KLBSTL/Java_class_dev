@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>收藏与采集日志 · 香港逐日天气</title>
+    <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<header class="site-header">
+    <div class="wrap header-inner">
+        <div>
+            <p class="subtitle">香港天文台总站 <span>／</span> 2020—2024</p>
+            <h1>收藏与采集日志</h1>
+        </div>
+        <nav class="header-nav" aria-label="页面导航">
+            <a href="index.html">天气记录</a>
+            <a href="favorites.html" aria-current="page">收藏与采集日志</a>
+        </nav>
+    </div>
+</header>
+
+<main id="main" class="wrap">
+    <section class="card" aria-labelledby="fav-title">
+        <div class="card-head">
+            <h2 id="fav-title">我的收藏</h2>
+            <span id="fav-meta" class="meta"></span>
+        </div>
+        <form class="inline-form" id="fav-search-form">
+            <div class="field grow">
+                <label for="fav-keyword">关键词</label>
+                <input id="fav-keyword" type="search" maxlength="32" placeholder="日期前缀或备注片段">
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn primary" id="fav-search-btn">查询</button>
+                <button type="button" class="btn ghost" id="fav-reset-btn">重置</button>
+            </div>
+        </form>
+        <p id="fav-notice" class="notice" role="status" aria-live="polite"></p>
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="sr-only">收藏的天气记录</caption>
+                <thead>
+                <tr>
+                    <th scope="col">日期</th>
+                    <th scope="col">最高 ℃</th>
+                    <th scope="col">平均 ℃</th>
+                    <th scope="col">最低 ℃</th>
+                    <th scope="col">湿度 %</th>
+                    <th scope="col">气压 hPa</th>
+                    <th scope="col">收藏时间</th>
+                    <th scope="col">备注</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="fav-body"></tbody>
+            </table>
+        </div>
+        <nav class="pager" aria-label="收藏分页">
+            <button type="button" class="btn ghost" id="fav-prev">上一页</button>
+            <span class="pager-info" id="fav-pager-info">第 1 / 1 页 · 共 0 条</span>
+            <button type="button" class="btn ghost" id="fav-next">下一页</button>
+        </nav>
+    </section>
+
+    <section class="card" aria-labelledby="log-title">
+        <div class="card-head">
+            <h2 id="log-title">采集日志</h2>
+            <div class="field">
+                <label for="log-status">状态</label>
+                <select id="log-status">
+                    <option value="">全部</option>
+                    <option value="SUCCESS">成功</option>
+                    <option value="PARTIAL">部分成功</option>
+                    <option value="FAILED">失败</option>
+                    <option value="RUNNING">运行中</option>
+                </select>
+            </div>
+        </div>
+        <p id="log-notice" class="notice" role="status" aria-live="polite"></p>
+        <div class="table-wrap">
+            <table class="data-table">
+                <caption class="sr-only">采集批次日志</caption>
+                <thead>
+                <tr>
+                    <th scope="col">批次号</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">开始时间</th>
+                    <th scope="col">耗时</th>
+                    <th scope="col">新增</th>
+                    <th scope="col">更新</th>
+                    <th scope="col">跳过</th>
+                    <th scope="col">失败</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody id="log-body"></tbody>
+            </table>
+        </div>
+        <nav class="pager" aria-label="日志分页">
+            <button type="button" class="btn ghost" id="log-prev">上一页</button>
+            <span class="pager-info" id="log-pager-info">第 1 / 1 页 · 共 0 条</span>
+            <button type="button" class="btn ghost" id="log-next">下一页</button>
+        </nav>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="wrap"><p>观测资料由香港特别行政区政府香港天文台经资料一线通提供。</p></div>
+</footer>
+
+<script src="js/ui.js"></script>
+<script src="js/favorites.js"></script>
+</body>
+</html>

@@ -154,13 +154,17 @@
             var dateText = obsDate ? String(obsDate) : '—';
             var weekday = weekdayOf(obsDate);
             var dateCell = cell('');
+            var detailLink = document.createElement('a');
+            detailLink.href = 'detail.html?id=' + encodeURIComponent(row.id);
+            detailLink.setAttribute('aria-label', '查看 ' + dateText + ' 的天气详情');
             if (state.keyword && dateText.startsWith(state.keyword)) {
                 var match = document.createElement('mark');
                 match.textContent = state.keyword;
-                dateCell.append(match, dateText.slice(state.keyword.length));
+                detailLink.append(match, dateText.slice(state.keyword.length));
             } else {
-                dateCell.textContent = dateText;
+                detailLink.textContent = dateText;
             }
+            dateCell.appendChild(detailLink);
             if (weekday) {
                 var weekdayText = document.createElement('small');
                 weekdayText.textContent = weekday;

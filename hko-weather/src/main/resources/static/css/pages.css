@@ -1,0 +1,31 @@
+.detail-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px; margin: 0 0 14px;
+}
+.detail-item { background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.detail-item dt { font-size: 12.5px; color: var(--muted); margin: 0 0 4px; }
+.detail-item dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.note-area { width: 100%; min-height: 74px; padding: 8px 10px; border: 1px solid #cfd6e0; border-radius: 8px; font: inherit; resize: vertical; }
+#detail-batch, #detail-source { margin: 8px 0; overflow-wrap: anywhere; }
+#fav-body .wrap-cell { overflow-wrap: anywhere; }
+.dialog-actions { margin-top: 12px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btn.danger { background: #fff; border-color: #f0b8b3; color: var(--err); }
+.btn.danger:hover:not(:disabled) { background: var(--err-bg); }
+.inline-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.inline-form .field { min-width: 150px; }
+
+dialog.dialog {
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px;
+    width: min(520px, calc(100% - 32px)); box-shadow: var(--shadow);
+}
+dialog.dialog::backdrop { background: rgba(15, 23, 42, .45); }
+dialog.dialog h2 { margin: 0 0 8px; font-size: 16px; }
+dialog.dialog p { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-body { max-height: 60vh; overflow-y: auto; }
+
+.log-summary { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+.log-chip { background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.log-chip b { font-variant-numeric: tabular-nums; }
