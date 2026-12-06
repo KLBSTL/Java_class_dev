@@ -28,7 +28,7 @@ import java.util.Locale;
 @RequestMapping("/api/collect/logs")
 public class CollectLogQueryController {
 
-    private static final String STATUS_REGEX = "RUNNING|SUCCESS|PARTIAL|FAILED";
+    private static final String STATUS_REGEX = "(?i)\\s*(RUNNING|SUCCESS|PARTIAL|FAILED)?\\s*";
     private static final String BATCH_NO_REGEX = "^[A-Za-z0-9-]{1,32}$";
 
     private final CollectLogQueryService collectLogQueryService;
