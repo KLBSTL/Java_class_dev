@@ -6,28 +6,58 @@
     <title>香港逐日天气 · 查询与采集</title>
     <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
+<body class="page-index">
 <a class="skip-link" href="#main">跳到主要内容</a>
 
 <header class="site-header">
-    <div class="wrap header-inner">
-        <div>
-            <p class="subtitle">香港天文台总站 <span>／</span> 2020—2024</p>
-            <h1>香港逐日天气</h1>
-        </div>
-        <nav class="header-nav" aria-label="页面导航">
-            <a href="#list-title">天气记录</a>
+    <div class="wrap masthead">
+        <a class="wordmark" href="index.html"><i class="weather-mark" aria-hidden="true"></i>香港逐日天气</a>
+        <span class="station-label" lang="en">HKO <span> / </span> Hong Kong Observatory</span>
+    </div>
+    <div class="nav-line">
+        <nav class="wrap header-nav" aria-label="页面导航">
+            <a href="#list-title" aria-current="page">天气记录</a>
             <a href="favorites.html">收藏与采集日志</a>
-            <a href="#collect-title">手动采集 ↓</a>
+            <a href="#collect-title">手动采集</a>
         </nav>
     </div>
 </header>
 
 <main id="main" class="wrap">
+    <section class="observatory" aria-labelledby="overview-title">
+        <div class="observation-head">
+            <div>
+                <p class="archive-period">历史观测 <span>2020 — 2024</span></p>
+                <h1 id="overview-title">香港天文台总站</h1>
+            </div>
+            <span class="station-code">HKO</span>
+        </div>
+        <p class="sky-state" id="sky-state" role="status">正在读取逐日观测…</p>
+        <div id="sky-content" hidden>
+            <div class="sky-columns">
+                <div class="reading">
+                    <p id="reading-date"></p>
+                    <div class="temperature"><strong id="reading-temp">—</strong><span>℃</span></div>
+                    <p class="temperature-label">日平均气温</p>
+                    <dl class="sky-metrics">
+                        <div><dt>相对湿度</dt><dd id="reading-humidity"></dd></div>
+                        <div><dt>平均气压</dt><dd id="reading-pressure"></dd></div>
+                    </dl>
+                    <a id="reading-link" class="reading-link" href="detail.html">查看当日详情 <span aria-hidden="true">↗</span></a>
+                </div>
+                <figure class="trend">
+                    <figcaption><h2>气温走势</h2><span id="trend-period"></span></figcaption>
+                    <div class="trend-legend"><span class="high-key">最高</span><span class="mean-key">平均</span><span class="low-key">最低</span></div>
+                    <canvas id="temperature-chart" role="img" aria-label="日最高、平均与最低气温走势，具体数值见下方天气记录"></canvas>
+                </figure>
+            </div>
+            <div id="day-strip" class="day-strip" role="group" aria-label="选择观测日期"></div>
+        </div>
+    </section>
 
     <!-- 查询条件 -->
     <section class="card" aria-labelledby="search-title">
-        <h2 id="search-title">查询条件</h2>
+        <h2 id="search-title">查找历史记录</h2>
         <form id="search-form" class="toolbar" autocomplete="off">
             <div class="field grow">
                 <label for="keyword">日期或站点</label>
@@ -149,6 +179,7 @@
     </div>
 </footer>
 
+<script src="js/overview.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

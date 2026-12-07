@@ -7,22 +7,28 @@
     <link rel="stylesheet" href="css/app.css">
     <link rel="stylesheet" href="css/pages.css">
 </head>
-<body>
+<body class="page-detail">
 <a class="skip-link" href="#main">跳到主要内容</a>
 <header class="site-header">
-    <div class="wrap header-inner">
-        <div>
-            <p class="subtitle">香港天文台总站 <span>／</span> 2020—2024</p>
-            <h1>单日天气详情</h1>
-        </div>
-        <nav class="header-nav" aria-label="页面导航">
+    <div class="wrap masthead">
+        <a class="wordmark" href="index.html"><i class="weather-mark" aria-hidden="true"></i>香港逐日天气</a>
+        <span class="station-label" lang="en">HKO <span> / </span> Hong Kong Observatory</span>
+    </div>
+    <div class="nav-line">
+        <nav class="wrap header-nav" aria-label="页面导航">
             <a href="index.html">天气记录</a>
             <a href="favorites.html">收藏与采集日志</a>
+            <a href="index.html#collect-title">手动采集</a>
         </nav>
     </div>
 </header>
 
 <main id="main" class="wrap">
+    <div class="page-intro">
+        <p class="archive-period">香港天文台总站 <span>2020 — 2024</span></p>
+        <h1>单日天气详情</h1>
+        <a class="back-to-list" href="index.html#list-title">← 返回天气列表</a>
+    </div>
     <section class="card" aria-labelledby="detail-title">
         <div class="card-head">
             <h2 id="detail-title">当日观测</h2>

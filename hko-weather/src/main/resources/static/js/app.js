@@ -114,6 +114,7 @@
     /* ---------------------------------------------------------------- */
     function renderListState(kind, message) {
         document.body.dataset.listState = kind;
+        if (kind !== 'success') window.HkoOverview.showState(kind);
         var body = dom.recordsBody;
         body.replaceChildren();
 
@@ -143,6 +144,7 @@
     }
 
     function renderRows(list) {
+        window.HkoOverview.showRecords(list);
         var body = dom.recordsBody;
         body.replaceChildren();
         var fragment = document.createDocumentFragment();
