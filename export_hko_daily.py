@@ -387,7 +387,7 @@ def report(
     logger.info("=" * 68)
     logger.info("输出文件：%s", out_path.resolve())
     logger.info("日期范围：%s ~ %s（日历天数 %d）", start, end, total_days)
-    logger.info("输出数据行：%d（每行一个「站点+日期」记录）", len(rows))
+    logger.info("合并日历行：%d（每行一个「站点+日期」记录）", len(rows))
     logger.info("五项齐全：%d 行   至少一项有值：%d 行   完全无数据：%d 天",
                 complete, at_least_one, empty)
     for spec in FIELD_SPECS:
@@ -403,7 +403,7 @@ def report(
     logger.info("五项齐全行数 %d（目标 ≥1500：%s）",
                 complete, "达标" if complete >= 1500 else "未达标，需按选题预案处理")
     if failures:
-        logger.error("有 %d 个数据集下载失败：%s", len(failures), ", ".join(failures))
+        logger.error("有 %d 个数据集未取得目标时段有效观测：%s", len(failures), ", ".join(failures))
     logger.info("=" * 68)
 
 
@@ -473,6 +473,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             text = read_text(path, logger)
             values, stats = parse_dataset(text, spec, logger)
             datasets[spec.key] = values
+            if not any(start <= day <= end and value is not None for day, value in values.items()):
+                failures.append(spec.key.upper())
             per_stats[spec.key] = stats
             logger.info("%s 解析完成：可用 %d 天", spec.filename, len(values))
         except Exception as exc:  # noqa: BLE001 —— 单个数据集失败不中断其余
@@ -487,9 +489,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         logger.info("--only-with-data：%d 行日历记录中有 %d 行含观测值",
                     len(rows), len(limited))
 
-    write_csv(out_path, limited)
     report(rows, start, end, per_stats, failures, out_path, logger)
-    return 1 if failures else 0
+    if failures:
+        logger.error("取消导出，保留原有文件")
+        return 1
+    write_csv(out_path, limited)
+    logger.info("已写入 %d 行：%s", len(limited), out_path)
+    return 0
 
 
 if __name__ == "__main__":
