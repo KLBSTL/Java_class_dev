@@ -21,37 +21,25 @@ public class HealthService {
         this.healthMapper = healthMapper;
     }
 
-    /**
-     * 执行 SELECT 1 并统计三张表行数；失败时返回 DOWN 而不是抛异常，
-     * 便于页面/命令行直接看到真实原因。
-     */
     public DbHealthResponse checkDatabase() {
         OffsetDateTime checkedAt = OffsetDateTime.now(HONG_KONG);
         try {
             Integer ping = healthMapper.ping();
+            if (!Integer.valueOf(1).equals(ping)) {
+                throw new IllegalStateException("健康检查探针返回异常");
+            }
             String version = healthMapper.databaseVersion();
             long weatherDaily = healthMapper.countWeatherDaily();
             long collectLog = healthMapper.countCollectLog();
             long favorite = healthMapper.countFavorite();
 
-            String message = (ping != null && ping == 1)
-                    ? "连接正常，三张表可访问"
-                    : "连接正常，但 SELECT 1 返回值异常：" + ping;
             return new DbHealthResponse("UP", "MySQL", version,
-                    weatherDaily, collectLog, favorite, message, checkedAt);
+                    weatherDaily, collectLog, favorite, "连接正常，三张表可访问", checkedAt);
         } catch (RuntimeException ex) {
             log.error("数据库连通性检查失败", ex);
             return new DbHealthResponse("DOWN", "MySQL", null,
-                    null, null, null, rootMessage(ex), checkedAt);
+                    null, null, null, "数据库暂不可用（DB_HEALTH_DOWN）", checkedAt);
         }
     }
 
-    private String rootMessage(Throwable ex) {
-        Throwable cause = ex;
-        while (cause.getCause() != null && cause.getCause() != cause) {
-            cause = cause.getCause();
-        }
-        String text = cause.getClass().getSimpleName() + ": " + cause.getMessage();
-        return text.length() > 400 ? text.substring(0, 400) + "…" : text;
-    }
 }
