@@ -87,18 +87,10 @@ public class CatalogResolver {
         return new ArrayList<>(links);
     }
 
-    private String matchByCode(List<String> candidates, String code) {
-        String upperCode = code.toUpperCase(Locale.ROOT);
-        String token = "_" + upperCode + "_";
+    String matchByCode(List<String> candidates, String code) {
+        String expected = "daily_HKO_" + code + "_ALL.csv";
         for (String candidate : candidates) {
-            String fileName = fileNameOf(candidate).toUpperCase(Locale.ROOT);
-            if (fileName.contains(token) || fileName.endsWith(upperCode + "_ALL.CSV")) {
-                return candidate;
-            }
-        }
-        for (String candidate : candidates) {
-            String fileName = fileNameOf(candidate).toUpperCase(Locale.ROOT);
-            if (fileName.contains("HKO") && fileName.contains(upperCode)) {
+            if (expected.equals(fileNameOf(candidate))) {
                 return candidate;
             }
         }
