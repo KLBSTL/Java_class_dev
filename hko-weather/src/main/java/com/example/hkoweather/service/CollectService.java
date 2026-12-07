@@ -212,6 +212,10 @@ public class CollectService {
         try {
             result = fetcher.fetch(resolution.url());
         } catch (RuntimeException ex) {
+            if (ex instanceof HttpFetcher.FetchException failure) {
+                file.setAttempts(failure.attempts());
+                file.setHttpStatus(failure.status());
+            }
             fail(batch, file, "下载失败", ex);
             return;
         }

@@ -40,10 +40,10 @@ public class HttpFetcher {
 
     public FetchResult fetch(String url) {
         int attempts = Math.max(1, props.getMaxAttempts());
-        RuntimeException lastError = null;
+        FetchException lastError = null;
 
         for (int attempt = 1; attempt <= attempts; attempt++) {
-            awaitTurn();
+            awaitTurn(attempt - 1);
             long startedNanos = System.nanoTime();
             log.info("GET {}（第 {}/{} 次尝试）", url, attempt, attempts);
             try {
@@ -65,7 +65,7 @@ public class HttpFetcher {
                 if (status >= 200 && status < 300) {
                     if (body.length > props.getMaxBodyBytes()) {
                         throw new FetchException("响应体过大：" + body.length + " 字节，上限 "
-                                + props.getMaxBodyBytes());
+                                + props.getMaxBodyBytes(), attempt, status);
                     }
                     log.info("HTTP {} {}（{} ms，{} 字节）", status, url, elapsedMs, body.length);
                     return new FetchResult(url, response.uri().toString(), status, body,
@@ -74,28 +74,29 @@ public class HttpFetcher {
 
                 String reason = "HTTP " + status + "，响应片段：" + preview(body);
                 if (status >= 500 || status == 429) {
-                    lastError = new FetchException(reason);
+                    lastError = new FetchException(reason, attempt, status);
                     log.warn("可重试失败：{}", reason);
                 } else {
-                    throw new FetchException(reason);   // 4xx 不重试
+                    throw new FetchException(reason, attempt, status);   // 4xx 不重试
                 }
             } catch (IOException | InterruptedException ex) {
+                lastError = new FetchException(ex.getClass().getSimpleName() + ": " + ex.getMessage(), attempt, null);
                 if (ex instanceof InterruptedException) {
                     Thread.currentThread().interrupt();
+                    throw lastError;
                 }
-                lastError = new FetchException(ex.getClass().getSimpleName() + ": " + ex.getMessage());
                 log.warn("请求异常：{}", lastError.getMessage());
             }
 
             if (attempt < attempts) {
-                sleepQuietly(props.getBackoffMs() * attempt);
+                sleepQuietly(props.getBackoffMs() * attempt, attempt);
             }
         }
-        throw lastError == null ? new FetchException("请求失败：" + url) : lastError;
+        throw lastError == null ? new FetchException("请求失败：" + url, attempts, null) : lastError;
     }
 
     /** 保证与上一次真实请求至少间隔 minIntervalMs。 */
-    private void awaitTurn() {
+    private void awaitTurn(int completedAttempts) {
         long intervalNanos = TimeUnit.MILLISECONDS.toNanos(Math.max(0, props.getMinIntervalMs()));
         long waitNanos;
         synchronized (this) {
@@ -114,12 +115,12 @@ public class HttpFetcher {
                 TimeUnit.NANOSECONDS.sleep(waitNanos);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
-                throw new FetchException("等待限速间隔时被中断");
+                throw new FetchException("等待限速间隔时被中断", completedAttempts, null);
             }
         }
     }
 
-    private void sleepQuietly(long millis) {
+    private void sleepQuietly(long millis, int completedAttempts) {
         if (millis <= 0) {
             return;
         }
@@ -127,7 +128,7 @@ public class HttpFetcher {
             Thread.sleep(millis);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new FetchException("重试退避时被中断");
+            throw new FetchException("重试退避时被中断", completedAttempts, null);
         }
     }
 
@@ -146,8 +147,16 @@ public class HttpFetcher {
     }
 
     public static class FetchException extends RuntimeException {
-        public FetchException(String message) {
+        private final int attempts;
+        private final Integer status;
+
+        FetchException(String message, int attempts, Integer status) {
             super(message);
+            this.attempts = attempts;
+            this.status = status;
         }
+
+        public int attempts() { return attempts; }
+        public Integer status() { return status; }
     }
 }
