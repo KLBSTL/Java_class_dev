@@ -2,7 +2,7 @@
 -- 01_schema.sql  香港每日天气查询与收藏系统 · 建库与三表
 -- 目标库：MySQL 8.0.40
 -- 执行：mysql -u root -p < sql/01_schema.sql
--- 警告：脚本会先删除同名表，仅用于课程环境初始化，切勿在生产库执行
+-- 可重复执行。保留已有数据，新结构变更请另行迁移。
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS hko_weather
@@ -11,12 +11,8 @@ CREATE DATABASE IF NOT EXISTS hko_weather
 
 USE hko_weather;
 
-DROP TABLE IF EXISTS favorite;
-DROP TABLE IF EXISTS weather_daily;
-DROP TABLE IF EXISTS collect_log;
-
 -- 表 1/3：采集批次日志（一次手动采集一行）
-CREATE TABLE collect_log
+CREATE TABLE IF NOT EXISTS collect_log
 (
     id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     batch_no       VARCHAR(32)     NOT NULL COMMENT '批次号，如 20260315-153012-a1b2',
@@ -44,7 +40,7 @@ CREATE TABLE collect_log
   COLLATE = utf8mb4_0900_ai_ci COMMENT = '采集批次日志';
 
 -- 表 2/3：每日天气记录（一行 = 站点 + 日期）
-CREATE TABLE weather_daily
+CREATE TABLE IF NOT EXISTS weather_daily
 (
     id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     station_code    VARCHAR(16)     NOT NULL DEFAULT 'HKO' COMMENT '站点代码',
@@ -71,7 +67,7 @@ CREATE TABLE weather_daily
   COLLATE = utf8mb4_0900_ai_ci COMMENT = '每日天气记录';
 
 -- 表 3/3：收藏与备注（有行即已收藏；一条记录最多一条收藏）
-CREATE TABLE favorite
+CREATE TABLE IF NOT EXISTS favorite
 (
     id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     record_id   BIGINT UNSIGNED NOT NULL COMMENT '天气记录主键',
