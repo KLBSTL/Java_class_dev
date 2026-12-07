@@ -24,7 +24,7 @@ public class CsvDailyParser {
 
     private static final Set<String> MISSING_TOKENS = Set.of(
             "", "-", "--", "***", "n/a", "na", "null", "none", "trace", "m", "##", "//");
-    private static final Pattern LEADING_NUMBER =
+    private static final Pattern NUMBER =
             Pattern.compile("^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)");
 
     public ParseResult parse(byte[] payload, int startYear, int endYear) {
@@ -63,6 +63,7 @@ public class CsvDailyParser {
         int idxMonth = index.get("month");
         int idxDay = index.get("day");
         int idxValue = index.get("value");
+        int idxComplete = index.getOrDefault("datacompleteness", -1);
 
         int dataLines = 0, validDates = 0, inRange = 0, outOfRange = 0, badDates = 0;
         int numericValues = 0, missingValues = 0, badValues = 0, duplicates = 0;
@@ -120,14 +121,20 @@ public class CsvDailyParser {
             String raw = stringAt(fields, idxValue);
             String compact = raw.replace("\u00a0", " ").trim();
             String lower = compact.toLowerCase(Locale.ROOT);
-            Matcher numberMatcher = LEADING_NUMBER.matcher(compact.replace(",", ""));
+            Matcher numberMatcher = NUMBER.matcher(compact);
             Double numeric = null;
-            if (MISSING_TOKENS.contains(lower)) {
+            if (MISSING_TOKENS.contains(lower) || (idxComplete >= 0
+                    && !"C".equalsIgnoreCase(stringAt(fields, idxComplete).trim()))) {
                 missingValues++;
-            } else if (numberMatcher.find()) {
+            } else if (numberMatcher.matches()) {
                 try {
                     numeric = Double.parseDouble(numberMatcher.group());
-                    numericValues++;
+                    if (Double.isFinite(numeric)) {
+                        numericValues++;
+                    } else {
+                        numeric = null;
+                        badValues++;
+                    }
                 } catch (NumberFormatException ex) {
                     badValues++;
                 }
@@ -195,7 +202,7 @@ public class CsvDailyParser {
             return null;
         }
         try {
-            return (int) Math.round(Double.parseDouble(value));
+            return Integer.valueOf(value);
         } catch (NumberFormatException ex) {
             return null;
         }

@@ -52,7 +52,6 @@ MISSING_TOKENS = {
     "trace", "m", "##", "//",
 }
 NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
-LEADING_NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
 
 
 @dataclass(frozen=True)
@@ -233,14 +232,11 @@ def clean_value(raw: Optional[str]) -> Tuple[Optional[float], str]:
     if raw is None:
         return None, ""
     text = raw.replace("\u00a0", " ").strip()
-    compact = text.replace(",", "")
+    compact = text
     if compact.lower() in MISSING_TOKENS:
         return None, text
     if NUMBER_RE.match(compact):
         return float(compact), text
-    match = LEADING_NUMBER_RE.match(compact)   # 兼容 "18.2*" 之类带标记的数值
-    if match:
-        return float(match.group(0)), text
     return None, text
 
 
@@ -285,9 +281,9 @@ def parse_dataset(
                 continue
 
         try:
-            year = int(float((row.get(col_year) or "").strip()))
-            month = int(float((row.get(col_month) or "").strip()))
-            day = int(float((row.get(col_day) or "").strip()))
+            year = int((row.get(col_year) or "").strip())
+            month = int((row.get(col_month) or "").strip())
+            day = int((row.get(col_day) or "").strip())
             obs_date = dt.date(year, month, day)
         except (TypeError, ValueError):
             stats.bad_date += 1
@@ -302,8 +298,9 @@ def parse_dataset(
 
         if col_complete and value is not None:
             flag = (row.get(col_complete) or "").strip()
-            if flag:
+            if flag.upper() != "C":
                 stats.flagged += 1
+                value = None
 
         if obs_date in values:
             stats.duplicate += 1
