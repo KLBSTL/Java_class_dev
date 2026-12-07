@@ -47,6 +47,7 @@ public class CollectService {
     private static final DateTimeFormatter BATCH_FORMAT =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(HONG_KONG);
 
+    private final CollectionCoordinator coordinator;
     private final TransactionTemplate transactions;
     private final CollectProperties props;
     private final HttpFetcher fetcher;
@@ -64,7 +65,8 @@ public class CollectService {
     public CollectService(CollectProperties props, HttpFetcher fetcher, CatalogResolver resolver,
                           CsvDailyParser parser, ExecutorService collectExecutor,
                           WeatherImportService importService, CollectLogMapper collectLogMapper,
-                          TransactionTemplate transactions) {
+                          TransactionTemplate transactions, CollectionCoordinator coordinator) {
+        this.coordinator = coordinator;
         this.transactions = transactions;
         this.props = props;
         this.fetcher = fetcher;
@@ -90,7 +92,7 @@ public class CollectService {
         BatchState state = new BatchState(batchNo, props.getSources());
         batches.put(batchNo, state);
         try {
-            collectExecutor.submit(() -> runBatch(state));
+            collectExecutor.submit(() -> runExclusively(state));
         } catch (RuntimeException ex) {
             runningBatch.compareAndSet(batchNo, null);
             batches.remove(batchNo);
@@ -130,6 +132,24 @@ public class CollectService {
     // ------------------------------------------------------------------ //
     // 批次执行
     // ------------------------------------------------------------------ //
+    private void runExclusively(BatchState batch) {
+        try {
+            if (!coordinator.whileIdle(() -> runBatch(batch))) {
+                throw new IllegalStateException("另一实例正在采集，请稍后重试");
+            }
+        } catch (RuntimeException ex) {
+            log.warn("无法协调采集批次 {}", batch.getBatchNo(), ex);
+            synchronized (batch) {
+                if (batch.getFinishedAt() == null) {
+                    batch.markImportFailed(ex.getMessage());
+                    batch.finish();
+                }
+            }
+        } finally {
+            runningBatch.compareAndSet(batch.getBatchNo(), null);
+        }
+    }
+
     private void runBatch(BatchState batch) {
         LocalDateTime startedAt = LocalDateTime.now(HONG_KONG);
         Map<String, Map<LocalDate, Double>> collected = new HashMap<>();
@@ -192,8 +212,6 @@ public class CollectService {
                     } catch (RuntimeException logFailure) {
                         log.error("批次 {} 无法写入失败状态", batch.getBatchNo(), logFailure);
                     }
-                } finally {
-                    runningBatch.compareAndSet(batch.getBatchNo(), null);
                 }
             }
             log.info("批次 {} 结束，状态 {}，collectLogId={}", batch.getBatchNo(),

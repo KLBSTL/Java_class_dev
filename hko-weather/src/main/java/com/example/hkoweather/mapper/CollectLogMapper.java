@@ -36,6 +36,14 @@ public interface CollectLogMapper {
             """)
     int finish(CollectLog log);
 
+    @Update("""
+            UPDATE collect_log
+               SET status = 'FAILED', finished_at = CONVERT_TZ(UTC_TIMESTAMP(), '+00:00', '+08:00'),
+                   message = '采集进程中断，本批次未完成，可重新采集'
+             WHERE status = 'RUNNING'
+            """)
+    int finishInterrupted();
+
     /** 日志分页：status 为空表示全部；按开始时间倒序，同秒用 id 兜底稳定排序。 */
     @Select("""
             <script>
