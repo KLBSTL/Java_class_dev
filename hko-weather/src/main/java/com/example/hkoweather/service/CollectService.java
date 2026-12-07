@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.hkoweather.domain.CollectLog;
 import com.example.hkoweather.dto.ImportResult;
@@ -46,6 +47,7 @@ public class CollectService {
     private static final DateTimeFormatter BATCH_FORMAT =
             DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(HONG_KONG);
 
+    private final TransactionTemplate transactions;
     private final CollectProperties props;
     private final HttpFetcher fetcher;
     private final CatalogResolver resolver;
@@ -61,7 +63,9 @@ public class CollectService {
 
     public CollectService(CollectProperties props, HttpFetcher fetcher, CatalogResolver resolver,
                           CsvDailyParser parser, ExecutorService collectExecutor,
-                          WeatherImportService importService, CollectLogMapper collectLogMapper) {
+                          WeatherImportService importService, CollectLogMapper collectLogMapper,
+                          TransactionTemplate transactions) {
+        this.transactions = transactions;
         this.props = props;
         this.fetcher = fetcher;
         this.resolver = resolver;
@@ -128,6 +132,7 @@ public class CollectService {
     // ------------------------------------------------------------------ //
     private void runBatch(BatchState batch) {
         LocalDateTime startedAt = LocalDateTime.now(HONG_KONG);
+        Map<String, Map<LocalDate, Double>> collected = new HashMap<>();
         try {
             batch.addMessage("开始采集：五个官方文件串行下载，任意两次请求间隔 >= "
                     + props.getMinIntervalMs() + "ms；年份范围 " + props.getStartYear()
@@ -148,7 +153,6 @@ public class CollectService {
             }
 
             Map<String, List<String>> pageCache = new HashMap<>();
-            Map<String, Map<LocalDate, Double>> collected = new HashMap<>();
             for (FileTaskState file : batch.getFiles()) {
                 runOne(batch, file, pageCache, collected);
             }
@@ -159,8 +163,6 @@ public class CollectService {
             if (succeeded != batch.getFiles().size()) {
                 batch.addMessage("有文件失败（成功 " + succeeded + "/" + batch.getFiles().size()
                         + "），本批次跳过入库，避免用不完整数据覆盖库中已有值");
-            } else {
-                persist(batch, collected);
             }
         } catch (RuntimeException ex) {
             log.error("批次 {} 异常终止", batch.getBatchNo(), ex);
@@ -169,8 +171,27 @@ public class CollectService {
         } finally {
             synchronized (batch) {
                 try {
+                    if (batch.getCollectLogId() == null) {
+                        batch.finish();
+                    } else {
+                        transactions.executeWithoutResult(tx -> {
+                            if (batch.getFiles().stream().allMatch(f -> "DONE".equals(f.getPhase()))) {
+                                persist(batch, collected);
+                            }
+                            batch.finish();
+                            finishCollectLog(batch, startedAt);
+                        });
+                    }
+                } catch (RuntimeException failure) {
+                    log.error("批次 {} 写入或收尾失败", batch.getBatchNo(), failure);
+                    batch.setImportResult(null);
+                    batch.markImportFailed("天气与日志事务失败，已回滚");
                     batch.finish();
-                    finishCollectLog(batch, startedAt);
+                    try {
+                        finishCollectLog(batch, startedAt);
+                    } catch (RuntimeException logFailure) {
+                        log.error("批次 {} 无法写入失败状态", batch.getBatchNo(), logFailure);
+                    }
                 } finally {
                     runningBatch.compareAndSet(batch.getBatchNo(), null);
                 }
@@ -312,21 +333,11 @@ public class CollectService {
         }
         batch.setCurrentStep("按日期合并并入库");
         batch.addMessage("开始合并：按「站点+日期」去重后写入 weather_daily");
-        try {
-            LocalDate from = LocalDate.of(props.getStartYear(), 1, 1);
-            LocalDate to = LocalDate.of(props.getEndYear(), 12, 31);
-            ImportResult result = importService.persist(collected, from, to, collectLogId);
-            batch.setImportResult(result);
-            batch.addMessage("入库完成：合并 " + result.mergedDates() + " 天，新增 "
-                    + result.inserted() + "，更新 " + result.updated() + "，未变化 "
-                    + result.unchanged() + "，无效行 " + result.invalid() + "，写入 "
-                    + result.upsertAttempted() + " 行 / " + result.chunks() + " 片（"
-                    + result.elapsedMs() + " ms）");
-        } catch (RuntimeException ex) {
-            log.error("批次 {} 入库失败", batch.getBatchNo(), ex);
-            batch.addMessage("入库失败：" + rootMessage(ex));
-            batch.markImportFailed(rootMessage(ex));
-        }
+        LocalDate from = LocalDate.of(props.getStartYear(), 1, 1);
+        LocalDate to = LocalDate.of(props.getEndYear(), 12, 31);
+        ImportResult result = importService.persist(collected, from, to, collectLogId);
+        batch.setImportResult(result);
+
     }
 
     private void finishCollectLog(BatchState batch, LocalDateTime startedAt) {
@@ -370,14 +381,8 @@ public class CollectService {
         String reason = batch.getFailureReason();
         update.setMessage(truncate(reason == null ? summary : summary + "；原因：" + reason, 500));
 
-        try {
-            if (collectLogMapper.finish(update) != 1) {
-                throw new IllegalStateException("未更新批次日志");
-            }
-        } catch (RuntimeException ex) {
-            log.error("批次 {} collect_log 收尾失败", batch.getBatchNo(), ex);
-            batch.markImportFailed("批次日志收尾失败");
-            batch.finish();
+        if (collectLogMapper.finish(update) != 1) {
+            throw new IllegalStateException("未更新批次日志");
         }
     }
 
