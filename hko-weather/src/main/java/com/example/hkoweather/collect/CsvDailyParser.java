@@ -146,6 +146,9 @@ public class CsvDailyParser {
             }
         }
 
+        if (numericValues == 0) {
+            throw new IllegalArgumentException("目标年份内没有有效观测值");
+        }
         ParseSummary summary = new ParseSummary(lines.length, dataLines, validDates, inRange,
                 outOfRange, badDates, numericValues, missingValues, badValues, duplicates,
                 minDate, maxDate, String.join(",", header));
