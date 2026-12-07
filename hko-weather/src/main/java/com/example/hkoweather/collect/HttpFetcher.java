@@ -15,7 +15,7 @@ import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 出站 HTTP 客户端：进程级限速（预留时间片）、超时、有限重试。
+ * 出站 HTTP 客户端：进程级限速、超时、有限重试。
  */
 @Component
 public class HttpFetcher {
@@ -27,8 +27,8 @@ public class HttpFetcher {
     private final CollectProperties props;
     private final HttpClient client;
 
-    /** 上一次请求“预定”的发起时刻（纳米），用于保证最小间隔。 */
-    private long lastRequestNanos = 0L;
+    private long lastCompletionNanos;
+    private boolean hasCompletedRequest;
 
     public HttpFetcher(CollectProperties props) {
         this.props = props;
@@ -43,9 +43,7 @@ public class HttpFetcher {
         FetchException lastError = null;
 
         for (int attempt = 1; attempt <= attempts; attempt++) {
-            awaitTurn(attempt - 1);
             long startedNanos = System.nanoTime();
-            log.info("GET {}（第 {}/{} 次尝试）", url, attempt, attempts);
             try {
                 HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                         .timeout(Duration.ofMillis(props.getRequestTimeoutMs()))
@@ -55,7 +53,7 @@ public class HttpFetcher {
                         .build();
 
                 HttpResponse<byte[]> response =
-                        client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                        sendPaced(request, attempt, attempts);
                 long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
 
                 int status = response.statusCode();
@@ -95,28 +93,26 @@ public class HttpFetcher {
         throw lastError == null ? new FetchException("请求失败：" + url, attempts, null) : lastError;
     }
 
-    /** 保证与上一次真实请求至少间隔 minIntervalMs。 */
-    private void awaitTurn(int completedAttempts) {
-        long intervalNanos = TimeUnit.MILLISECONDS.toNanos(Math.max(0, props.getMinIntervalMs()));
-        long waitNanos;
-        synchronized (this) {
-            long now = System.nanoTime();
-            long earliest = lastRequestNanos + intervalNanos;
-            if (now < earliest) {
-                waitNanos = earliest - now;
-                lastRequestNanos = earliest;
-            } else {
-                waitNanos = 0L;
-                lastRequestNanos = now;
+    private synchronized HttpResponse<byte[]> sendPaced(HttpRequest request, int attempt, int limit)
+            throws IOException, InterruptedException {
+        long interval = TimeUnit.MILLISECONDS.toNanos(Math.max(0, props.getMinIntervalMs()));
+        if (hasCompletedRequest) {
+            long remaining = interval - (System.nanoTime() - lastCompletionNanos);
+            if (remaining > 0) {
+                try {
+                    TimeUnit.NANOSECONDS.sleep(remaining);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new FetchException("等待限速间隔时被中断", attempt - 1, null);
+                }
             }
         }
-        if (waitNanos > 0) {
-            try {
-                TimeUnit.NANOSECONDS.sleep(waitNanos);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new FetchException("等待限速间隔时被中断", completedAttempts, null);
-            }
+        log.info("GET {}（第 {}/{} 次尝试）", request.uri(), attempt, limit);
+        try {
+            return client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        } finally {
+            lastCompletionNanos = System.nanoTime();
+            hasCompletedRequest = true;
         }
     }
 
