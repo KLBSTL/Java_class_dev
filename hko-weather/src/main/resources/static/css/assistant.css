@@ -1,0 +1,20 @@
+.assistant-launcher { position:fixed; right:clamp(12px,3vw,38px); bottom:18px; z-index:8; border:1px solid #8cb3cb; background:#163f60; color:white; border-radius:24px; padding:11px 18px; font-family:inherit; font-size:15px; font-weight:600; cursor:pointer; box-shadow:0 6px 20px #25496438; }
+.weather-assistant { position:fixed; inset:auto 18px 18px auto; margin:0; width:min(420px,calc(100% - 24px)); max-height:min(660px,90dvh); border:1px solid #b8cedd; border-radius:16px; padding:0; color:#183448; background:#fff; box-shadow:0 14px 60px #13334840; }
+.weather-assistant[open] { display:flex; flex-direction:column; }
+.weather-assistant::backdrop { background:#10273348; }
+.weather-assistant header { display:flex; align-items:center; justify-content:space-between; background:#174c70; color:#fff; padding:16px 19px; }
+.weather-assistant h2,.weather-assistant p { margin:0; }
+.weather-assistant header button { background:transparent; color:white; border:1px solid #95b3c7; border-radius:18px; padding:5px 12px; cursor:pointer; }
+.as-body { padding:14px 17px; overflow:auto; min-height:0; }
+.as-examples { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0; }
+.as-examples button { font:inherit; font-size:13px; padding:5px 9px; background:#edf6fc; color:#214a68; border:1px solid #bed3e4; border-radius:10px; cursor:pointer; }
+.as-chat > div { padding:9px 0; border-top:1px solid #dbe5ee; }
+.as-chat strong { color:#425c73; font-size:12px; }
+.as-chat p { white-space:pre-line; overflow-wrap:anywhere; }
+.as-chat a { display:inline-block; margin-right:10px; color:#165686; }
+.weather-assistant form { border-top:1px solid #cbdbe6; padding:12px 17px; background:#f8fbfe; }
+.weather-assistant label { font-weight:600; font-size:14px; }
+.weather-assistant textarea { margin:4px 0; display:block; width:100%; min-height:52px; padding:7px; font:inherit; resize:vertical; border-radius:8px; border:1px solid #a6bece; }
+.as-send { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.as-send small { color:#496274; font-size:11px; }
+@media(max-width:490px) { .weather-assistant { inset:auto 12px 10px 12px; width:auto; } .site-footer { padding-bottom:45px; } }
