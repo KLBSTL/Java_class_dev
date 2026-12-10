@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>香港逐日天气 · 查询与采集</title>
     <link rel="stylesheet" href="css/app.css">
+    <link rel="stylesheet" href="css/months.css">
 </head>
 <body class="page-index">
 <a class="skip-link" href="#main">跳到主要内容</a>
@@ -56,6 +57,18 @@
     </section>
 
     <!-- 查询条件 -->
+    <details class="card month-compare" id="month-compare">
+        <summary>月度气温对比</summary>
+        <form id="months-form" class="toolbar">
+            <label class="field">第一个月<input type="month" name="first" min="2020-01" max="2024-12" value="2023-07" required></label>
+            <label class="field">第二个月<input type="month" name="second" min="2020-01" max="2024-12" value="2024-07" required></label>
+            <button class="btn primary" type="submit">对比月份</button>
+        </form>
+        <p class="hint">月均温按有日平均气温的天数计算。点击最高温日期可查看原始观测。</p>
+        <p id="compare-status" role="status"></p>
+        <div id="month-results" class="month-results"></div>
+    </details>
+
     <section class="card" aria-labelledby="search-title">
         <h2 id="search-title">查找历史记录</h2>
         <form id="search-form" class="toolbar" autocomplete="off">
@@ -179,6 +192,7 @@
     </div>
 </footer>
 
+<script src="js/months.js"></script>
 <script src="js/overview.js"></script>
 <script src="js/app.js"></script>
 </body>

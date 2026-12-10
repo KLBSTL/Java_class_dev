@@ -16,10 +16,11 @@ public interface WeatherDailyMapper {
 
     /** 读取指定站点在日期区间内已有的行，用于分类新增/更新/未变化。 */
     @Select("""
-            SELECT obs_date, maxt_c, temp_c, mint_c, rh_pct, mslp_hpa, missing_fields
+            SELECT id, obs_date, maxt_c, temp_c, mint_c, rh_pct, mslp_hpa, missing_fields
               FROM weather_daily
              WHERE station_code = #{stationCode}
                AND obs_date BETWEEN #{from} AND #{to}
+             ORDER BY obs_date
             """)
     List<WeatherDaily> selectRange(@Param("stationCode") String stationCode,
                                    @Param("from") LocalDate from,
