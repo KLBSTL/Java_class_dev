@@ -38,6 +38,18 @@ public class ClimateService {
         }
     }
 
+    public WeatherStatistics.Summary statistics(StatisticsQuery query) {
+        var periods = query.periods().isEmpty()
+                ? List.of(new StatisticsQuery.Span(LocalDate.of(config.getStartYear(),1,1),
+                        LocalDate.of(config.getEndYear(),12,31))) : query.periods();
+        LocalDate from = periods.stream().map(StatisticsQuery.Span::from).min(LocalDate::compareTo).orElseThrow();
+        LocalDate to = periods.stream().map(StatisticsQuery.Span::to).max(LocalDate::compareTo).orElseThrow();
+        checkYear(from.getYear());
+        checkYear(to.getYear());
+        var rows = mapper.selectRange(WeatherImportService.STATION_CODE, from, to);
+        return WeatherStatistics.calculate(query, periods, rows);
+    }
+
     public WeatherDaily day(String input) {
         try {
             LocalDate date = LocalDate.parse(input);

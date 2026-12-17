@@ -42,7 +42,11 @@
         return row;
     }
 
-    function renderAnswer(row, {text, records}) {
+    function renderAnswer(row, {text, records, summary}) {
+        if (summary) {
+            renderSummary(row, summary);
+            return;
+        }
         // Only format the known daily observation. Preserve other answers verbatim.
         const day = /^(\d{4}-\d\d-\d\d) 香港总站：平均气温 (.+?)，最高 (.+?)，最低 (.+?)，平均相对湿度 (.+?)，平均气压 (.+?)。$/.exec(text);
         const daily = day && records.length === 1 && records[0].date === day[1];
@@ -68,7 +72,40 @@
         }
     }
 
-    for (const question of ['2024-02-29 的天气？', '2023年7月和2024年7月哪个更热？', '怎么收藏记录？']) {
+    function renderSummary(row, {title, scope, entries, note}) {
+        row.classList.add('as-summary');
+        const heading = document.createElement('div');
+        heading.textContent = title;
+        const range = document.createElement('span');
+        range.textContent = scope;
+        row.replaceChildren(heading, range);
+        for (const {label, value, coverage, id, period} of entries) {
+            const item = document.createElement('div');
+            const name = document.createElement(period ? 'a' : 'span');
+            if (period) {
+                name.href = id ? 'detail.html?id=' + encodeURIComponent(id)
+                    : 'index.html?keyword=' + encodeURIComponent(period) + '#list-title';
+                name.title = id ? '查看当日观测' : '查看这个时段的天气记录';
+            }
+            name.textContent = label + (period ? ' ↗' : '');
+            const number = document.createElement('b');
+            number.textContent = value;
+            item.append(name, number);
+            if (coverage) {
+                const detail = document.createElement('span');
+                detail.textContent = '有效观测 ' + coverage;
+                item.append(detail);
+            }
+            row.append(item);
+        }
+        if (note) {
+            const info = document.createElement('span');
+            info.textContent = note;
+            row.append(info);
+        }
+    }
+
+    for (const question of ['哪个月的平均气温最高？', '2024年哪天温差最大？', '2024-02-29 的天气？']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = question;
@@ -110,7 +147,7 @@
         } finally {
             busy = false;
             updateInput();
-            if (dialog.open) row.scrollIntoView({block:'nearest'});
+            if (dialog.open) row.scrollIntoView({block:row.offsetHeight > chat.parentElement.clientHeight ? 'start':'nearest'});
         }
     });
 })();

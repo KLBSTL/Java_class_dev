@@ -12,10 +12,10 @@ import java.util.regex.Pattern;
 
 @Service
 public class WeatherAssistant {
-    public record Answer(String mode, String text, List<DayLink> records) {}
+    public record Answer(String mode, String text, List<DayLink> records, WeatherStatistics.Summary summary) {}
     private static final Pattern DATE = Pattern.compile("(?<!\\d)(\\d{4})[-/.年]\\s*(\\d{1,2})(?:[-/.月]\\s*(\\d{1,2})(?:日|号)?)?月?(?!\\d)");
-    private static final Set<String> TYPES = Set.of("day","month","compare","source","favorite","help","unsupported");
-    private static final String HELP = "我可以查询香港天文台总站 2020–2024 年的单日观测、月均温和最高温，或比较两个月。试问“2024年2月29日天气如何？”或“2023年7月和2024年7月哪个月更热？”";
+    private static final Set<String> TYPES = Set.of("day","month","compare","stats","source","favorite","help","unsupported");
+    private static final String HELP = "可查香港总站 2020–2024 年的气温、湿度和气压。试问“哪个月平均气温最高？”或“2024年哪天温差最大？”";
     private final ClimateService climate;
     private final WeatherIntentModel model;
 
@@ -28,15 +28,27 @@ public class WeatherAssistant {
         Intent intent = model.classify(question);
         boolean online = intent != null && TYPES.contains(intent.kind());
         String mode = online ? "DeepSeek 解析" : model.configured() ? "模型暂不可用 · 本地解析" : "本地解析";
+        question = StatisticsQuery.normalize(question);
         if (!online) intent = localIntent(question);
         var links = new ArrayList<DayLink>();
         String text;
         try {
+            if (StatisticsQuery.unsupported(question)) return new Answer(mode,HELP,List.of(),null);
+            var plan = StatisticsQuery.parse(question,intent);
+            if (plan != null) {
+                var summary = climate.statistics(plan);
+                for (var entry:summary.entries()) {
+                    if (entry.id()!=null) links.add(new DayLink(entry.id(),java.time.LocalDate.parse(entry.period())));
+                }
+                return new Answer(mode,summary.text(),List.copyOf(links),summary);
+            }
+            if ("stats".equals(intent.kind()) || "compare".equals(localIntent(question).kind()))
+                intent = localIntent(question);
             text = answer(intent, question, links);
         } catch (ApiException ex) {
             text = ex.getMessage();
         }
-        return new Answer(mode, text, List.copyOf(links));
+        return new Answer(mode, text, List.copyOf(links),null);
     }
 
     private String answer(Intent intent, String question, List<DayLink> links) {
@@ -82,7 +94,7 @@ public class WeatherAssistant {
     private String value(BigDecimal value,String unit) { return value == null ? "缺测" : value.toPlainString()+" "+unit; }
 
     static Intent localIntent(String question) {
-        if (question.matches(".*(雨|风|雪|日照|预测|预报|明天|今天|北京|上海|浦口).*")) return new Intent("unsupported","","");
+        if (StatisticsQuery.unsupported(question)) return new Intent("unsupported","","");
         if (question.contains("来源") || question.contains("数据源")) return new Intent("source","","");
         if (question.contains("收藏") || question.contains("备注")) return new Intent("favorite","","");
         var dates = new ArrayList<String>();

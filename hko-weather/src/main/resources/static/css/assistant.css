@@ -43,6 +43,23 @@
 .as-answer { padding:11px 14px; border-radius:4px 15px 15px; background:#f1f6fb; }
 .as-answer a { display:inline-block; margin:5px 10px 0 0; color:#155da3; font-size:13px; text-decoration:none; }
 .as-answer a:hover { text-decoration:underline; }
+.as-chat .as-summary {
+    width:100%; max-width:100%; color:#183e60; font-variant-numeric:tabular-nums;
+    background:linear-gradient(120deg,#edf5ff,#eef9fa);
+}
+.as-summary > div:first-child { font-size:15px; font-weight:650; }
+.as-summary > span,.as-summary div > span:last-child {
+    display:block; font-size:12px; color:#496680; margin-top:2px;
+}
+.as-summary > div + span:last-child { margin-top:7px; }
+.as-summary > div:not(:first-child) {
+    display:flex; align-items:baseline; justify-content:space-between; gap:0 9px; flex-wrap:wrap;
+    padding-top:8px; margin-top:8px; border-top:1px solid #d4e3ee;
+}
+.as-summary div > span:last-child { flex-basis:100%; }
+.as-summary a { margin:0; font-size:14px; }
+.as-summary b { font-size:17px; line-height:1.35; }
+.as-summary > div:nth-child(3):last-child b { font-size:20px; }
 .as-chat .as-day {
     display:grid; width:100%; max-width:100%; grid-template-columns:1fr 1.25fr; gap:7px 16px;
     font-size:12px; color:#496680; background:linear-gradient(120deg,#edf5ff,#eef9fa);

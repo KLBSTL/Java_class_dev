@@ -592,6 +592,11 @@
         dom.batchMessages = byId('batch-messages');
 
         bindEvents();
+        // 从助手统计卡片进入时，沿用列表的年月筛选与分页。
+        var period = new URLSearchParams(window.location.search).get('keyword');
+        if (period && /^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(period)) {
+            dom.keyword.value = state.keyword = period;
+        }
         loadRecords();
         resumeLatestBatch(false);
     });
