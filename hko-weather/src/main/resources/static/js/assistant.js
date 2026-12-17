@@ -1,80 +1,115 @@
 (() => {
+    const sky = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m-7 1 1.5 1.5M2 12h2m15-7-1.5 1.5M7 12a5 5 0 0 1 9.7-1.7"/><path d="M8 21a4 4 0 1 1 1.4-7.8 5.5 5.5 0 0 1 10.5 1.7A3.1 3.1 0 0 1 19 21Z"/></svg>';
     const launcher = document.createElement('button');
     launcher.type = 'button';
     launcher.className = 'assistant-launcher';
-    launcher.textContent = '天气助手';
+    launcher.innerHTML = sky + '天气助手';
     launcher.setAttribute('aria-haspopup', 'dialog');
     const dialog = document.createElement('dialog');
     dialog.className = 'weather-assistant';
     dialog.setAttribute('aria-labelledby', 'assistant-title');
-    dialog.innerHTML = `
-        <header><div><small>香港天文台总站 · 2020–2024</small><h2 id="assistant-title">天气助手</h2></div>
-            <button type="button" data-close aria-label="关闭天气助手">关闭</button></header>
-        <div class="as-body">
-            <p>可以查一天的观测、比较两个月的气温，或询问收藏方法。每次提问请写明日期。</p>
-            <div class="as-examples" aria-label="示例问题"></div>
-            <div class="as-chat" role="log" aria-live="polite" aria-label="问答记录"></div>
-        </div>
-        <form><label for="as-input">你的问题</label>
-            <textarea id="as-input" rows="2" maxlength="300" placeholder="例如：2024年2月29日的气温和湿度是多少？" required></textarea>
-            <div class="as-send"><small>开启模型时，问题会发送至课程 DeepSeek 服务。</small><button class="btn primary">发送</button></div>
-        </form>`;
+    dialog.innerHTML = [
+        '<header>', sky, '<h2 id="assistant-title">天气助手</h2><span>香港 · 2020–2024</span>',
+        '<button type="button" data-close aria-label="关闭天气助手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>',
+        '<div class="as-body"><div class="as-examples" aria-label="示例问题"></div>',
+        '<div class="as-chat" role="log" aria-live="polite" aria-label="问答记录"></div></div>',
+        '<form><div class="as-send">',
+        '<textarea id="as-input" rows="1" maxlength="300" placeholder="输入日期或问题…" aria-label="你的问题" aria-describedby="as-privacy" required></textarea>',
+        '<button type="submit" aria-label="发送" title="发送" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>',
+        '</div><small id="as-privacy">问题可能发送至 DeepSeek</small></form>'
+    ].join('');
     document.body.append(launcher, dialog);
     const form = dialog.querySelector('form');
+    const submit = form.querySelector('button');
     const input = dialog.querySelector('textarea');
     const chat = dialog.querySelector('.as-chat');
     const examples = dialog.querySelector('.as-examples');
     let busy = false;
-    function line(label, text) {
+
+    function updateInput() {
+        input.style.height = 'auto';
+        input.style.height = input.scrollHeight + 'px';
+        submit.disabled = busy || !input.value.trim();
+    }
+
+    function line(className, text) {
         const row = document.createElement('div');
-        const name = document.createElement('strong');
-        name.textContent = label;
-        const p = document.createElement('p');
-        p.textContent = text;
-        row.append(name,p); chat.append(row);
+        row.className = className;
+        row.textContent = text;
+        chat.append(row);
         while (chat.children.length > 20) chat.firstElementChild.remove();
-        row.scrollIntoView({block:'nearest'});
+        if (dialog.open) row.scrollIntoView({block:'nearest'});
         return row;
     }
-    for (const question of ['2024-02-29 的天气？','2023年7月和2024年7月哪个更热？','怎么收藏记录？']) {
+
+    function renderAnswer(row, {text, records}) {
+        // Only format the known daily observation. Preserve other answers verbatim.
+        const day = /^(\d{4}-\d\d-\d\d) 香港总站：平均气温 (.+?)，最高 (.+?)，最低 (.+?)，平均相对湿度 (.+?)，平均气压 (.+?)。$/.exec(text);
+        const daily = day && records.length === 1 && records[0].date === day[1];
+        row.textContent = text;
+        if (daily) {
+            const [, date, mean, high, low, humidity, pressure] = day;
+            row.classList.add('as-day');
+            row.replaceChildren();
+            for (const [label, value] of [['日均温', mean], ['最低', low], ['最高', high], ['湿度', humidity], ['气压', pressure]]) {
+                const item = document.createElement('div');
+                const number = document.createElement('b');
+                number.textContent = value;
+                item.append(label, number);
+                row.append(item);
+            }
+            row.setAttribute('aria-label', date + ' 香港总站');
+        }
+        for (const record of records) {
+            const link = document.createElement('a');
+            link.href = 'detail.html?id=' + encodeURIComponent(record.id);
+            link.textContent = record.date + (daily ? ' 详情 →' : ' →');
+            row.append(link);
+        }
+    }
+
+    for (const question of ['2024-02-29 的天气？', '2023年7月和2024年7月哪个更热？', '怎么收藏记录？']) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = question;
-        button.onclick = () => { input.value = question; input.focus(); };
+        button.onclick = () => { input.value = question; updateInput(); input.focus(); };
         examples.append(button);
     }
-    launcher.onclick = () => { dialog.showModal(); input.focus(); };
+    launcher.onclick = () => { dialog.showModal(); updateInput(); input.focus(); };
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     dialog.addEventListener('close', () => launcher.focus());
+    input.addEventListener('input', updateInput);
+    input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+            event.preventDefault();
+            form.requestSubmit();
+        }
+    });
     form.addEventListener('submit', async event => {
         event.preventDefault();
         const question = input.value.trim();
         if (busy || !question) return;
         busy = true;
-        const submit = form.querySelector('button');
-        submit.disabled = true;
         input.value = '';
-        line('你', question);
-        const row = line('天气助手','正在查询…');
-        const p = row.querySelector('p');
+        updateInput();
+        examples.hidden = true;
+        line('as-user', question);
+        const row = line('as-answer', '查询中…');
+        input.focus();
         try {
-            const response = await fetch('/api/assistant/ask',{method:'POST', headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({question}), signal:AbortSignal.timeout(45000)});
-            if (!response.ok) throw Error('助手暂时无法响应，请重试。');
+            const response = await fetch('/api/assistant/ask', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({question}), signal:AbortSignal.timeout(45000)
+            });
+            if (!response.ok) throw Error();
             const {data} = await response.json();
-            row.querySelector('strong').textContent = '天气助手 · ' + data.mode;
-            p.textContent = data.text;
-            for (const record of data.records) {
-                const a = document.createElement('a');
-                a.href = 'detail.html?id=' + encodeURIComponent(record.id);
-                a.textContent = record.date + ' 原始观测';
-                row.append(a);
-            }
+            renderAnswer(row, data);
         } catch {
-            p.textContent = '请求未完成，可重新发送。';
+            row.textContent = '请求未完成，请重试。';
             if (!input.value) input.value = question;
         } finally {
-            submit.disabled = false; busy = false;
+            busy = false;
+            updateInput();
             if (dialog.open) row.scrollIntoView({block:'nearest'});
         }
     });
